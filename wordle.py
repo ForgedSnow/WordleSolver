@@ -1,72 +1,106 @@
 from enum import Enum
 from word_list import words
 from valid_wordles import valid_daily_words
+from common import Color
+from converter import convert_pattern
+
+
 import re
 
-class Color(Enum):
-    Green = 1
-    Yellow = 2
-    Gray = 3
+
+class wordle_pattern:
+    def __init__(self, hints: list[Color]):
+        self.hints = hints
+        self.columns = None
+
+    def generate_pattern(self, candidate: str) -> re.Pattern:
+        self.columns = [column_pattern() for _ in range(5)]
+        yellow_swap_candidates = []
+        for i, color in enumerate(self.hints):
+            letter = candidate[i]
+            if color == Color.Green:
+                self.columns[i].add_whitelist(letter)
+            elif color == Color.Yellow:
+                self.columns[i].add_blacklist(letter)
+                yellow_swap_candidates.append((letter, i))
+            else:
+                pass
+        for (swap_letter, swap_index) in yellow_swap_candidates:
+            total_gray = [hint for hint in self.hints if hint == Color.Gray]
+            total_yellow = [
+                hint for hint in self.hints if hint == Color.Yellow]
+            for i, column in enumerate(self.hints):
+                if total_gray == 1 and total_yellow == 1:
+                    if column == Color.Gray:
+                        column.add_whitelist(swap_candidate[0])
+                elif total_gray == 0 and total_yellow == 2:
+                    if column == Color.Yellow and swap_index != i:
+                        column.add_whitelist(swap_letter)
+        return f'{"".join([column.__str__() for column in self.columns])}'
 
 
-def words_that_match_pattern(guess_result: list[Color]) -> set[str]:
-    valid_daily_word_set = set(valid_daily_words)
+class column_pattern:
+    def __init__(self):
+        self.blacklist = set()
+        self.whitelist = set()
+
+    def add_blacklist(self, letter: str):
+        self.blacklist.add(letter)
+
+    def add_whitelist(self, letter: str):
+        self.whitelist.add(letter)
+
+    def __str__(self) -> str:
+        if len(self.whitelist) == 1:
+            return f'{next(iter(self.whitelist))}'
+        elif len(self.blacklist) > 0:
+            return f'[^{"".join(self.blacklist)}]'
+        elif len(self.whitelist) > 0:
+            return f'[{"".join(self.whitelist)}]'
+        else:
+            return r'\w'
+
+
+def words_that_match_pattern(guess_result: list[Color], potential_candidates: set[str] = valid_daily_words) -> set[str]:
     valid_guess_set = set(words)
     candidates = set()
-    
-    total = len(valid_daily_words)
-    
-    tenth = total // 10
-    
-    for i, daily_word in enumerate(valid_daily_words):
-        if i % tenth == 0:
-            print(f"{(i / total) * 100:.0f}% completed")
-        pattern_string = ''
-        for i, letter in enumerate(daily_word):
-            if guess_result[i] == Color.Green:
-                pattern_string += letter
-            else:
-                pattern_string += f'[^{letter}]'
+
+    word_pattern_base = wordle_pattern(guess_result)
+
+    for i, daily_word in enumerate(potential_candidates):
+
+        pattern_string = word_pattern_base.generate_pattern(daily_word)
+
         pattern = re.compile(pattern_string)
-        # if the daily word pattern can be made with a valid guess
+
         for valid_guess in valid_guess_set:
-            # this requires the valid guess to be different from the daily word
             if valid_guess == daily_word:
+                # must be a different word
                 continue
-            if pattern.match(valid_guess):
+            elif pattern.match(valid_guess):
                 candidates.add(daily_word)
                 break
     return candidates
 
-def no_sword_test():
-    # test
-    candidates = words_that_match_pattern([Color.Green, Color.Gray, Color.Green, Color.Green, Color.Green])
-    assert('sword' not in candidates)
-    
-def print_to_file(current_candidates: set[str]):
-    with open('current_candidates.txt', 'w') as f:
-        for candidate in current_candidates:
-            f.write(candidate + '\n')
 
 def main():
-    guesses = [
-        [Color.Green, Color.Gray, Color.Green, Color.Green, Color.Green],
-        [Color.Gray, Color.Green, Color.Green, Color.Gray, Color.Green],
-        [Color.Gray, Color.Green, Color.Green, Color.Green, Color.Green],
-        [Color.Green, Color.Gray, Color.Green, Color.Green, Color.Green],
-        [Color.Green, Color.Green, Color.Gray, Color.Green, Color.Green],
-        [Color.Green, Color.Green, Color.Gray, Color.Gray, Color.Green],
-        [Color.Green, Color.Green, Color.Gray, Color.Gray, Color.Gray],
-        [Color.Gray, Color.Green, Color.Gray, Color.Green, Color.Green],
-    ]
+    guesses = convert_pattern([
+        ' GGGG',
+        ' G  G',
+        'GGG G',
+        ' GG G',
+    ])
+
     current_candidates = None
     for guess in guesses:
-        candidates = set(words_that_match_pattern(guess))
-        if current_candidates is None:
-            current_candidates = candidates
+        if current_candidates is not None:
+            current_candidates &= words_that_match_pattern(guess, current_candidates)
         else:
-            current_candidates = current_candidates & candidates
-                        
-    # now decide the best guesses based on the current candidates
+            current_candidates = words_that_match_pattern(guess)
 
-main()
+    for candidate in current_candidates:
+        print(candidate)
+
+
+if __name__ == "__main__":
+    main()

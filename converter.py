@@ -1,14 +1,8 @@
-pattern = [
-    ' GGG ',
-    '   GG',
-    ' GGGG',
-    ' GGG ',
-    ' G G ',
-    '     '
-]
+from enum import Enum
+from common import Color
 
-# for testing
-def convert_pattern(pattern: list[str]) -> list[Color]:
+
+def convert_pattern(pattern: list[str]) -> list:
     output = []
     for input_str in pattern:
         line = []
