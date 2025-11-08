@@ -9,7 +9,7 @@ def convert_pattern(pattern: list[str]) -> list:
         for character in input_str:
             color = {
                 'G': Color.Green,
-                ' ': Color.Gray,
+                '_': Color.Gray,
                 'Y': Color.Yellow,
             }.get(character)
             
